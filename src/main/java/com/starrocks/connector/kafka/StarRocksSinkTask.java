@@ -118,6 +118,10 @@ public class StarRocksSinkTask extends SinkTask  {
         return StarRocksSinkConnectorConfig.getInt(props, StarRocksSinkConnectorConfig.SINK_PUBLISH_TIMEOUT_MS, -1);
     }
 
+    private boolean isSanitizeErrorLog() {
+        return StarRocksSinkConnectorConfig.getBoolean(props, StarRocksSinkConnectorConfig.SINK_SANITIZE_ERROR_LOG, false);
+    }
+
     private long getScanFrequency() {
         return 50L;
     }
@@ -197,6 +201,7 @@ public class StarRocksSinkTask extends SinkTask  {
                 .password(password)
                 .expectDelayTime(bufferFlushInterval)
                 .addHeaders(streamLoadProps)
+                .sanitizeErrorLog(isSanitizeErrorLog())
                 .setPublishTimeoutMs(getPublishTimeoutMs());
         if (mergeCommitEnabled) {
             // StreamLoadManagerV2 loads with merge commit when the headers enable it.
@@ -351,9 +356,8 @@ public class StarRocksSinkTask extends SinkTask  {
                 loadManager.write(null, database, getTableFromTopic(topic), row);
                 currentBufferBytes += row.getBytes().length;
             } catch (Exception writeException) {
-                LOG.error("Starrocks Put error: " + writeException.getMessage() +
-                          " topic, partition, offset is " + topic + ", " + record.kafkaPartition() + ", " + record.kafkaOffset());
-                writeException.printStackTrace();
+                LOG.error("Starrocks Put error, topic, partition, offset is {}, {}, {}",
+                        topic, record.kafkaPartition(), record.kafkaOffset(), writeException);
                 occurException = true;
                 e = writeException;
                 break;

@@ -61,6 +61,7 @@ With merge commit and JSON, the connector also sets `strip_outer_array=true` and
 | `sink.merge-commit.check-label-state.timeout-ms` | the Stream Load `timeout` | How long to wait for a merged transaction to become visible. |
 | `sink.publish-timeout.ms` | `10000` with merge commit, `-1` otherwise | How long a committed transaction may stay unpublished before the load counts as successful. `-1` uses the StarRocks default. |
 | `sink.io.thread-count` | `2` | Threads that send requests to StarRocks in a task. With `merge_commit_async=false`, each request holds a thread for the whole merge window. |
+| `sink.sanitize-error-log` | `false` | `true` makes the SDK redact row data and column values in the error logs that StarRocks returns for rejected rows. The SDK does not recognize every message format, so some values can remain. It also applies without merge commit. |
 
 ## Semantics
 
