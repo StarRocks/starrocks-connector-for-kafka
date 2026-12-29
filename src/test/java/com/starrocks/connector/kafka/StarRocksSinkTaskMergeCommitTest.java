@@ -20,6 +20,9 @@
 
 package com.starrocks.connector.kafka;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.io.StringWriter;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -28,6 +31,9 @@ import java.util.Map;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.connect.sink.SinkRecord;
+import org.apache.log4j.Logger;
+import org.apache.log4j.SimpleLayout;
+import org.apache.log4j.WriterAppender;
 import org.junit.Assert;
 import org.junit.Assume;
 import org.junit.Test;
@@ -84,6 +90,48 @@ public class StarRocksSinkTaskMergeCommitTest {
         } finally {
             task.stop();
             MergeCommitSharedServices.reset();
+        }
+    }
+
+    // The exception of a failed write can quote the rejected row, so it must only go through the logger, where the
+    // logging configuration applies, and not to stderr.
+    @Test
+    public void testFailedWriteIsOnlyLogged() {
+        MergeCommitSharedServices.reset();
+        Map<String, String> props = mergeCommitProps();
+        props.put(StarRocksSinkConnectorConfig.STARROCKS_LOAD_URL, "127.0.0.1:1");
+        props.put("sink.properties.timeout", "not-an-integer");
+        StringWriter log = new StringWriter();
+        WriterAppender appender = new WriterAppender(new SimpleLayout(), log);
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+        PrintStream originalStderr = System.err;
+        StarRocksSinkTask task = new StarRocksSinkTask();
+        task.start(props);
+        try {
+            Logger.getLogger(StarRocksSinkTask.class).addAppender(appender);
+            System.setErr(new PrintStream(stderr, true));
+            task.put(Collections.singletonList(new SinkRecord("tbl", 0, null, null, null,
+                    Collections.singletonMap("id", 1), 0)));
+        } finally {
+            System.setErr(originalStderr);
+            Logger.getLogger(StarRocksSinkTask.class).removeAppender(appender);
+            task.stop();
+            MergeCommitSharedServices.reset();
+        }
+        Assert.assertEquals("", stderr.toString());
+        Assert.assertTrue(log.toString(),
+                log.toString().contains("ERROR - Starrocks Put error, topic, partition, offset is tbl, 0, 0"));
+        // The exception is logged with its stack trace.
+        Assert.assertTrue(log.toString(), log.toString().contains("java.lang.NumberFormatException: "));
+        Assert.assertTrue(log.toString(), log.toString().contains("at " + StarRocksSinkTask.class.getName() + ".put("));
+    }
+
+    @Test
+    public void testSanitizeErrorLog() {
+        for (Map<String, String> props : Arrays.asList(baseProps(), mergeCommitProps())) {
+            Assert.assertFalse(new StarRocksSinkTask().buildLoadProperties(props).isSanitizeErrorLog());
+            props.put(StarRocksSinkConnectorConfig.SINK_SANITIZE_ERROR_LOG, "true");
+            Assert.assertTrue(new StarRocksSinkTask().buildLoadProperties(props).isSanitizeErrorLog());
         }
     }
 

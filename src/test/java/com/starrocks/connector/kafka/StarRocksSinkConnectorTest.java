@@ -78,6 +78,17 @@ public class StarRocksSinkConnectorTest {
     }
 
     @Test
+    public void testSanitizeErrorLog() {
+        Map<String, String> props = baseProps();
+        props.put(StarRocksSinkConnectorConfig.SINK_SANITIZE_ERROR_LOG, "true");
+        assertNoErrors(new StarRocksSinkConnector().validate(props));
+
+        props.put(StarRocksSinkConnectorConfig.SINK_SANITIZE_ERROR_LOG, "yes");
+        Config config = new StarRocksSinkConnector().validate(props);
+        Assert.assertEquals(1, errors(config, StarRocksSinkConnectorConfig.SINK_SANITIZE_ERROR_LOG).size());
+    }
+
+    @Test
     public void testMergeCommitIntervalIsRequired() {
         Map<String, String> props = baseProps();
         props.put("sink.properties.enable_merge_commit", "true");

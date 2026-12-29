@@ -71,6 +71,8 @@ public class StarRocksSinkConnectorConfig {
     // How long to wait for a committed transaction to become visible before treating the load as successful.
     // -1 uses the StarRocks default, and merge commit uses 10000 if not set.
     public static final String SINK_PUBLISH_TIMEOUT_MS = "sink.publish-timeout.ms";
+    // Whether to redact the row data and column values in the error logs that StarRocks returns for rejected rows.
+    public static final String SINK_SANITIZE_ERROR_LOG = "sink.sanitize-error-log";
 
     public static final String[] mustRequiredConfigs = {
             STARROCKS_LOAD_URL,
@@ -216,6 +218,18 @@ public class StarRocksSinkConnectorConfig {
                         0,
                         ConfigDef.Width.NONE,
                         SINK_PUBLISH_TIMEOUT_MS
+                ).define(
+                        SINK_SANITIZE_ERROR_LOG,
+                        ConfigDef.Type.BOOLEAN,
+                        false,
+                        null,
+                        ConfigDef.Importance.LOW,
+                        "whether to redact the row data and column values in the error logs that starrocks " +
+                                "returns for rejected rows",
+                        CONFIG_GROUP_1,
+                        0,
+                        ConfigDef.Width.NONE,
+                        SINK_SANITIZE_ERROR_LOG
                 ).define(
                         SINK_PROPERTIES_PREFIX + MergeCommitOptions.ENABLE_MERGE_COMMIT,
                         ConfigDef.Type.STRING,
